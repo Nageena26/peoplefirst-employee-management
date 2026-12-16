@@ -1,4 +1,108 @@
-import {useState} from 'react';import {Link,Navigate,useNavigate} from 'react-router-dom';import {Building2,ArrowRight,ShieldCheck} from 'lucide-react';import {useAuth} from '../context/AuthContext';import {errorMessage} from '../api';
-function Frame({mode,children}){return <div className="auth"><section className="auth-side"><div className="auth-logo"><Building2/> people<b>first</b></div><div className="hero"><small>A BETTER WAY TO WORK TOGETHER</small><h1>Your people.<br/>Your progress.</h1><p>A calm, clear space to manage your team and help everyone do their best work.</p><span><ShieldCheck/> Secure team access, built in.</span></div><small className="side-foot">PEOPLEFIRST · TEAM WORKSPACE</small></section><section className="auth-main"><div className="auth-box"><div className="mobile-logo">people<b>first</b></div><small>{mode==='login'?'WELCOME BACK':'GET STARTED'}</small><h2>{mode==='login'?'Sign in to your workspace':'Create your workspace'}</h2><p>{mode==='login'?'Enter your work email and password to continue.':'Set up your manager account and start building your team.'}</p>{children}<div className="switch">{mode==='login'?<>New to PeopleFirst? <Link to="/register">Create a manager account <ArrowRight/></Link></>:<>Already have an account? <Link to="/login">Sign in <ArrowRight/></Link></>}</div></div><div className="auth-foot">© {new Date().getFullYear()} PeopleFirst. Teamwork, made clearer.</div></section></div>}
-export function LoginPage(){const {user,signIn}=useAuth(),nav=useNavigate(),[v,setV]=useState({email:'',password:''}),[err,setErr]=useState(''),[busy,setBusy]=useState(false);if(user)return <Navigate to="/workspace" replace/>;const submit=async e=>{e.preventDefault();setBusy(true);setErr('');try{await signIn(v);nav('/workspace');}catch(x){setErr(errorMessage(x));}finally{setBusy(false);}};return <Frame mode="login"><form className="auth-form" onSubmit={submit}><label>Work email<input type="email" autoComplete="email" value={v.email} onChange={e=>setV({...v,email:e.target.value})} placeholder="you@company.com" required/></label><label>Password<input type="password" autoComplete="current-password" value={v.password} onChange={e=>setV({...v,password:e.target.value})} placeholder="Enter your password" required/></label>{err&&<div className="error">{err}</div>}<button className="btn primary full" disabled={busy}>{busy?'Signing in…':'Sign in'} <ArrowRight/></button></form><div className="demo"><b>Demo manager account</b><span>manager@peoplefirst.demo</span><span>Password: Manager123!</span></div></Frame>}
-export function RegisterPage(){const {user,register}=useAuth(),nav=useNavigate(),[v,setV]=useState({name:'',email:'',password:''}),[err,setErr]=useState(''),[busy,setBusy]=useState(false);if(user)return <Navigate to="/workspace" replace/>;const submit=async e=>{e.preventDefault();setBusy(true);setErr('');try{await register(v);nav('/workspace');}catch(x){setErr(errorMessage(x));}finally{setBusy(false);}};return <Frame mode="register"><form className="auth-form" onSubmit={submit}><label>Your name<input value={v.name} onChange={e=>setV({...v,name:e.target.value})} maxLength="80" placeholder="Alex Morgan" required/></label><label>Work email<input type="email" value={v.email} onChange={e=>setV({...v,email:e.target.value})} placeholder="you@company.com" required/></label><label>Password<input type="password" minLength="8" value={v.password} onChange={e=>setV({...v,password:e.target.value})} placeholder="At least 8 characters" required/></label>{err&&<div className="error">{err}</div>}<button className="btn primary full" disabled={busy}>{busy?'Creating…':'Create manager account'} <ArrowRight/></button></form><div className="terms">By creating an account, you agree to use this workspace responsibly.</div></Frame>}
+
+import { useState } from 'react';
+import { Navigate, useNavigate } from 'react-router-dom';
+import { Building2, ArrowRight, ShieldCheck } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { errorMessage } from '../api';
+
+function Frame({ children }) {
+  return (
+    <div className="auth">
+      <section className="auth-side">
+        <div className="auth-logo">
+          <Building2 /> people<b>first</b>
+        </div>
+        <div className="hero">
+          <small>A BETTER WAY TO WORK TOGETHER</small>
+          <h1>Your people.<br />Your progress.</h1>
+          <p>
+            A calm, clear space to manage your team and help everyone
+            do their best work.
+          </p>
+          <span><ShieldCheck /> Secure team access, built in.</span>
+        </div>
+        <small className="side-foot">PEOPLEFIRST · TEAM WORKSPACE</small>
+      </section>
+
+      <section className="auth-main">
+        <div className="auth-box">
+          <div className="mobile-logo">people<b>first</b></div>
+          <small>WELCOME BACK</small>
+          <h2>Sign in to your workspace</h2>
+          <p>Enter the credentials provided by your administrator.</p>
+          {children}
+        </div>
+        <div className="auth-foot">
+          © {new Date().getFullYear()} PeopleFirst. Teamwork, made clearer.
+        </div>
+      </section>
+    </div>
+  );
+}
+
+export function LoginPage() {
+  const { user, signIn } = useAuth();
+  const nav = useNavigate();
+
+  const [v, setV] = useState({ email: '', password: '' });
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  if (user) return <Navigate to="/workspace" replace />;
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setErr('');
+
+    try {
+      const loggedInUser = await signIn(v);
+      nav(
+        loggedInUser.mustChangePassword
+          ? '/change-password'
+          : '/workspace',
+        { replace: true }
+      );
+    } catch (error) {
+      setErr(errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Frame>
+      <form className="auth-form" onSubmit={submit}>
+        <label>
+          Work email
+          <input
+            type="email"
+            autoComplete="username"
+            value={v.email}
+            onChange={(e) => setV({ ...v, email: e.target.value })}
+            placeholder="you@company.com"
+            required
+          />
+        </label>
+
+        <label>
+          Password
+          <input
+            type="password"
+            autoComplete="current-password"
+            value={v.password}
+            onChange={(e) => setV({ ...v, password: e.target.value })}
+            placeholder="Enter your password"
+            required
+          />
+        </label>
+
+        {err && <div className="error">{err}</div>}
+
+        <button className="btn primary full" disabled={busy}>
+          {busy ? 'Signing in…' : 'Sign in'} <ArrowRight />
+        </button>
+      </form>
+    </Frame>
+  );
+}

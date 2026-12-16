@@ -1,20 +1,36 @@
 
 import { Router } from 'express';
 import User from '../models/User.js';
-import { protect, managerOnly } from '../middleware/auth.js';
-import { clean, emailOK, validateEmployee } from '../utils/validate.js';
+import {
+  protect,
+  managerOnly,
+  passwordChangeRequired
+} from '../middleware/auth.js';
 
 const r = Router();
 
-r.use(protect);
+r.use(protect, passwordChangeRequired);
 
-// Get employees belonging to the logged-in manager
+// Employee's own profile, including reporting manager.
 r.get('/', async (req, res, next) => {
   try {
     if (req.user.role === 'employee') {
+      const employee = await User.findById(req.user._id)
+        .populate('manager', 'name employeeCode email jobTitle department');
+
       return res.json({
-        employees: [req.user.toSafeObject()]
+        employees: employee ? [employee.toSafeObject()] : []
       });
+    }
+
+    if (req.user.role === 'admin') {
+      return res.status(403).json({
+        message: 'Use the Admin organisation management API.'
+      });
+    }
+
+    if (req.user.role !== 'manager') {
+      return res.status(403).json({ message: 'Access denied.' });
     }
 
     const employees = await User.find({
@@ -28,7 +44,22 @@ r.get('/', async (req, res, next) => {
   }
 });
 
-// Dashboard statistics
+// List available employees for a manager to add.
+r.get('/available', managerOnly, async (req, res, next) => {
+  try {
+    const employees = await User.find({
+      role: 'employee',
+      status: 'Active',
+      manager: null
+    }).sort({ name: 1 });
+
+    res.json({ employees });
+  } catch (e) {
+    next(e);
+  }
+});
+
+// Manager dashboard statistics.
 r.get('/stats/summary', managerOnly, async (req, res, next) => {
   try {
     const employees = await User.find({
@@ -55,73 +86,28 @@ r.get('/stats/summary', managerOnly, async (req, res, next) => {
   }
 });
 
-// Create employee
-r.post('/', managerOnly, async (req, res, next) => {
+// Add an available employee to this manager's team.
+r.post('/:id/assign', managerOnly, async (req, res, next) => {
   try {
-    const msg = validateEmployee(req.body);
-    if (msg) {
-      return res.status(400).json({ message: msg });
-    }
+    const employee = await User.findOneAndUpdate(
+      {
+        _id: req.params.id,
+        role: 'employee',
+        status: 'Active',
+        manager: null
+      },
+      { $set: { manager: req.user._id } },
+      { new: true }
+    );
 
-    const {
-      name,
-      email,
-      department,
-      jobTitle,
-      phone = '',
-      status = 'Active',
-      employeeCode = '',
-      password
-    } = req.body;
-
-    const normalized = clean(email).toLowerCase();
-
-    if (!emailOK(normalized)) {
-      return res.status(400).json({
-        message: 'Enter a valid email address.'
-      });
-    }
-
-    if (typeof password !== 'string' || password.length < 8) {
-      return res.status(400).json({
-        message: 'Set a temporary password of at least 8 characters.'
-      });
-    }
-
-    if (await User.exists({ email: normalized })) {
+    if (!employee) {
       return res.status(409).json({
-        message: 'This email is already registered.'
+        message: 'Employee is unavailable, inactive, or already assigned.'
       });
     }
 
-    const normalizedCode = clean(employeeCode).toUpperCase();
-
-    if (
-      normalizedCode &&
-      await User.exists({
-        manager: req.user._id,
-        employeeCode: normalizedCode
-      })
-    ) {
-      return res.status(409).json({
-        message: 'That employee ID is already used in your team.'
-      });
-    }
-
-    const employee = await User.create({
-      name: clean(name),
-      email: normalized,
-      password,
-      role: 'employee',
-      manager: req.user._id,
-      department: clean(department),
-      jobTitle: clean(jobTitle),
-      phone: clean(phone),
-      status,
-      employeeCode: normalizedCode || undefined
-    });
-
-    res.status(201).json({
+    res.json({
+      message: 'Employee added to your team successfully.',
       employee: employee.toSafeObject()
     });
   } catch (e) {
@@ -129,14 +115,18 @@ r.post('/', managerOnly, async (req, res, next) => {
   }
 });
 
-// Update employee
-r.patch('/:id', managerOnly, async (req, res, next) => {
+// Remove an employee from this manager's team.
+r.delete('/:id', managerOnly, async (req, res, next) => {
   try {
-    const employee = await User.findOne({
-      _id: req.params.id,
-      role: 'employee',
-      manager: req.user._id
-    });
+    const employee = await User.findOneAndUpdate(
+      {
+        _id: req.params.id,
+        role: 'employee',
+        manager: req.user._id
+      },
+      { $set: { manager: null } },
+      { new: true }
+    );
 
     if (!employee) {
       return res.status(404).json({
@@ -144,108 +134,9 @@ r.patch('/:id', managerOnly, async (req, res, next) => {
       });
     }
 
-    const msg = validateEmployee(req.body, false);
-
-    if (msg) {
-      return res.status(400).json({ message: msg });
-    }
-
-    const fields = [
-      'name',
-      'email',
-      'department',
-      'jobTitle',
-      'phone',
-      'status',
-      'employeeCode'
-    ];
-
-    for (const field of fields) {
-      if (req.body[field] !== undefined) {
-        employee[field] =
-          field === 'email'
-            ? clean(req.body[field]).toLowerCase()
-            : field === 'employeeCode'
-              ? clean(req.body[field]).toUpperCase()
-              : clean(req.body[field]);
-      }
-    }
-
-    if (req.body.email !== undefined && !emailOK(employee.email)) {
-      return res.status(400).json({
-        message: 'Enter a valid email address.'
-      });
-    }
-
-    // Only change password when a non-empty password is supplied
-    if (
-      req.body.password !== undefined &&
-      req.body.password !== ''
-    ) {
-      if (
-        typeof req.body.password !== 'string' ||
-        req.body.password.length < 8
-      ) {
-        return res.status(400).json({
-          message: 'Password must contain at least 8 characters.'
-        });
-      }
-
-      employee.password = req.body.password;
-    }
-
-    if (
-      await User.exists({
-        email: employee.email,
-        _id: { $ne: employee._id }
-      })
-    ) {
-      return res.status(409).json({
-        message: 'This email is already registered.'
-      });
-    }
-
-    if (employee.employeeCode) {
-      const duplicateCode = await User.exists({
-        manager: req.user._id,
-        employeeCode: employee.employeeCode,
-        _id: { $ne: employee._id }
-      });
-
-      if (duplicateCode) {
-        return res.status(409).json({
-          message: 'That employee ID is already used in your team.'
-        });
-      }
-    }
-
-    await employee.save();
-
     res.json({
+      message: 'Employee removed from your team. The account remains active.',
       employee: employee.toSafeObject()
-    });
-  } catch (e) {
-    next(e);
-  }
-});
-
-// Delete employee
-r.delete('/:id', managerOnly, async (req, res, next) => {
-  try {
-    const deleted = await User.findOneAndDelete({
-      _id: req.params.id,
-      role: 'employee',
-      manager: req.user._id
-    });
-
-    if (!deleted) {
-      return res.status(404).json({
-        message: 'Employee not found in your team.'
-      });
-    }
-
-    res.json({
-      message: 'Employee account deleted successfully.'
     });
   } catch (e) {
     next(e);
