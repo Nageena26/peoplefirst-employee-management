@@ -9,7 +9,8 @@ A full-stack MERN team workspace with manager and employee accounts. Managers cr
 - Team-scoped access: managers can only list, update and delete employees assigned to them.
 - Employee create, read, update and delete (CRUD).
 - Employee fields: name, work email, employee ID, department, job title, phone and employment status.
-- Search, department filter and status filter.
+- Employee search by name and employee ID (case-insensitive).
+- Independent department and status filters.
 - Dashboard metrics: total, active, on-leave and inactive employees, plus department breakdown.
 - Employee self-service profile (read-only).
 - JWT authentication, bcrypt password hashing, server-side validation, duplicate email checks, auth rate limiting, Helmet security headers and centralized API error handling.
@@ -17,14 +18,14 @@ A full-stack MERN team workspace with manager and employee accounts. Managers cr
 
 ## Technology
 
-- Frontend: React 18, Vite, React Router, Axios, Lucide icons, CSS.
-- Backend: Node.js, Express, Mongoose, MongoDB.
-- Authentication: JSON Web Tokens and bcryptjs.
+- **Frontend:** React 18, Vite, React Router, Axios, Lucide icons, CSS.
+- **Backend:** Node.js, Express, Mongoose, MongoDB.
+- **Authentication:** JSON Web Tokens and bcryptjs.
 
 ## Requirements
 
 - Node.js 20 LTS or newer (Node 22 recommended) and npm.
-- MongoDB Community Server running locally **or** a MongoDB Atlas connection string.
+- MongoDB Community Server running locally or a MongoDB Atlas connection string.
 
 ## Setup
 
@@ -32,14 +33,22 @@ Open two terminals from the project root.
 
 ### 1. Backend
 
-```bash
+```powershell
 cd server
-npm install
+npm.cmd install
 ```
 
-In Windows PowerShell, `npm install` may also be run as `npm.cmd install` if script execution policy blocks `npm.ps1`.
+Copy `server/.env.example` to `server/.env` and configure `MONGODB_URI`.
 
-Copy `server/.env.example` to `server/.env` and configure `MONGODB_URI`. In Windows PowerShell, run `Copy-Item .env.example .env` while your terminal is inside the `server` folder. The example URI works if MongoDB is running locally on its default port. Set `JWT_SECRET` to a private random value of at least 32 characters. Do not commit `.env`.
+In Windows PowerShell, run:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Run this command while your terminal is inside the `server` folder.
+
+The example URI works if MongoDB is running locally on its default port. Set `JWT_SECRET` to a private random value of at least 32 characters. Do not commit `.env`.
 
 Example `server/.env`:
 
@@ -53,37 +62,49 @@ NODE_ENV=development
 
 Start the API:
 
-```bash
-npm run dev
+```powershell
+npm.cmd run dev
 ```
 
-API: `http://localhost:5000`. Health check: `http://localhost:5000/api/health`.
+API: `http://localhost:5000`
+
+Health check: `http://localhost:5000/api/health`
 
 ### 2. Frontend
 
-In a second terminal:
+Open a second terminal from the project root:
 
-```bash
+```powershell
 cd client
-npm install
+npm.cmd install
 ```
 
-Copy `client/.env.example` to `client/.env`. In Windows PowerShell, run `Copy-Item .env.example .env` while your terminal is inside the `client` folder. The default API URL is already `http://localhost:5000/api`.
+Copy `client/.env.example` to `client/.env`.
+
+In Windows PowerShell, run:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Run this command while your terminal is inside the `client` folder. The default API URL is already `http://localhost:5000/api`.
 
 Start the frontend:
 
-```bash
-npm run dev
+```powershell
+npm.cmd run dev
 ```
 
 Open `http://localhost:5173`.
 
-## Demo accounts (optional)
+Keep both backend and frontend terminals running while using the application.
 
-After configuring the backend and starting MongoDB, open a terminal in `server` and run:
+## Demo Accounts (Optional)
 
-```bash
-npm run seed
+After configuring the backend and starting MongoDB, open a terminal in the `server` folder and run:
+
+```powershell
+npm.cmd run seed
 ```
 
 Demo credentials:
@@ -97,9 +118,11 @@ The seed creates two additional sample employee profiles. It does not overwrite 
 
 You can also register your own manager account from the registration page and create employee accounts from the directory.
 
-## API routes
+## API Routes
 
-Protected routes require `Authorization: Bearer <token>`.
+Protected routes require:
+
+`Authorization: Bearer <token>`
 
 | Method | Endpoint | Access | Purpose |
 |---|---|---|---|
@@ -113,48 +136,63 @@ Protected routes require `Authorization: Bearer <token>`.
 | PATCH | `/api/employees/:id` | Manager | Update a team employee |
 | DELETE | `/api/employees/:id` | Manager | Delete a team employee account |
 
-## Suggested assessment test checklist
+## Suggested Assessment Test Checklist
 
 1. Register a new manager and verify the dashboard opens.
 2. Add an employee with a valid email and temporary password; verify the employee appears in the directory.
 3. Sign out and sign in with the employee credentials; verify the employee sees their profile only.
 4. Sign back in as the manager; edit the employee's department/status and verify dashboard metrics update.
-5. Search for the employee and filter by status and department.
+5. Search employees by name and employee ID using different letter cases; verify that department and status filters work independently.
 6. Try an invalid email, missing required values, a short password and a duplicate email; verify the API rejects them with a useful message.
 7. Delete a test employee and verify that their login no longer works.
 8. Restart the API and verify records remain in MongoDB.
 9. Register a second manager and verify that manager cannot see or modify the first manager's employees.
 
-## Project structure
+## Project Structure
 
 ```text
 peoplefirst-employee-management/
 ├── client/
-│   ├── src/components/       # Layout, protected routes, employee form
-│   ├── src/context/          # Authentication state
-│   ├── src/pages/            # Login, registration, dashboard, directory
-│   ├── src/api.js            # Axios client and auth token header
-│   ├── src/main.jsx
-│   └── src/styles.css
+│   ├── src/
+│   │   ├── components/       # Layout, protected routes, employee form
+│   │   ├── context/          # Authentication state
+│   │   ├── pages/            # Login, registration, dashboard, directory
+│   │   ├── api.js            # Axios client and auth token header
+│   │   ├── main.jsx
+│   │   └── styles.css
+│   ├── .env.example
+│   └── package.json
+│
 ├── server/
-│   ├── src/config/           # MongoDB connection
-│   ├── src/middleware/       # Authentication and role checks
-│   ├── src/models/           # Mongoose user model
-│   ├── src/routes/           # Auth and employee APIs
-│   ├── src/utils/            # Request validation helpers
-│   ├── src/seed.js
-│   └── src/server.js
-└── README.md
+│   ├── src/
+│   │   ├── config/           # MongoDB connection
+│   │   ├── middleware/       # Authentication and role checks
+│   │   ├── models/           # Mongoose user model
+│   │   ├── routes/           # Auth and employee APIs
+│   │   ├── utils/            # Request validation helpers
+│   │   ├── seed.js
+│   │   └── server.js
+│   ├── .env.example
+│   └── package.json
+│
+├── Code0_Evidence/
+│   ├── Activity-1-Employee-Deletion/
+│   ├── Activity-2-Case-Insensitive-Search/
+│   └── Activity-3-Search-Name-and-ID/
+│
+├── README.md
+└── TESTING.md
 ```
 
-## Scope and security notes
+## Scope and Security Notes
 
 - Manager registration is open for this assessment prototype. A public production system should restrict manager account creation.
 - Employee accounts are created by a manager and linked to that manager's MongoDB user ID.
 - JWTs are stored in browser local storage for this prototype. Production deployment should use an appropriately hardened session design, secure HTTP-only cookies and refresh-token rotation.
 - Password reset, email verification, invitations, payroll, leave approval, audit logs, file uploads and email delivery are outside this project's current scope.
 - Use HTTPS and a managed secrets store before deployment.
+- Never upload `.env` files or expose database credentials, JWT secrets or passwords in the public repository.
 
-## License and attribution
+## License and Attribution
 
 This project was generated as a new assessment starter application. Add a license if required by your institution or assessment instructions.
